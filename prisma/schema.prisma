@@ -11,6 +11,18 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Enums for admin dashboard
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum EntryStatus {
+  PENDING   // Awaiting moderation
+  APPROVED  // Visible on site
+  REJECTED  // Hidden, flagged
+}
+
 // Guestbook entries - chat-style messages from authenticated users
 model GuestbookEntry {
   id         String   @id @default(cuid())
@@ -20,8 +32,15 @@ model GuestbookEntry {
   createdAt  DateTime @default(now())
   isVisible  Boolean  @default(true) // Soft delete flag
 
+  // Moderation fields for admin dashboard
+  status     EntryStatus @default(PENDING)
+  adminNotes String?     @db.Text
+  reviewedBy String?     @db.VarChar(100) // Admin Clerk userId
+  reviewedAt DateTime?
+
   @@index([userId])
   @@index([createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
   @@map("guestbook_entries")
 }
 
@@ -55,4 +74,31 @@ model PostLike {
   @@unique([postMetricId, userId])
   @@index([userId])
   @@map("post_likes")
+}
+
+// Admin user metadata - tracks admin privileges
+model AdminUser {
+  id        String   @id @default(cuid())
+  userId    String   @unique @db.VarChar(100) // Clerk user ID
+  role      UserRole @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, role])
+  @@map("admin_users")
+}
+
+// Admin action log - audit trail for admin operations
+model AdminAction {
+  id          String   @id @default(cuid())
+  adminUserId String   @db.VarChar(100) // Clerk user ID
+  action      String   @db.VarChar(100) // Action type (e.g., "APPROVE_ENTRY", "DELETE_POST")
+  targetType  String   @db.VarChar(50)  // Type of resource (e.g., "GuestbookEntry", "Post")
+  targetId    String   @db.VarChar(100) // ID of affected resource
+  details     String?  @db.Text         // Additional context (JSON string)
+  createdAt   DateTime @default(now())
+
+  @@index([adminUserId, createdAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@map("admin_actions")
 }

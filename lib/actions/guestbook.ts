@@ -83,7 +83,7 @@ export async function saveGuestbookEntry(
 }
 
 /**
- * Fetches all visible guestbook entries
+ * Fetches all approved guestbook entries for public display
  *
  * @returns ActionResponse with array of entries
  */
@@ -93,6 +93,7 @@ export async function getGuestbookEntries(): Promise<
   try {
     const entries = await db.guestbookEntry.findMany({
       where: {
+        status: 'APPROVED', // Only show approved entries
         isVisible: true,
       },
       orderBy: {
