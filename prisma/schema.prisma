@@ -1,0 +1,58 @@
+// Prisma Schema for Personal Blog & Portfolio
+// Database: Neon (Serverless PostgreSQL)
+// ORM: Prisma with Zod validation
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Guestbook entries - chat-style messages from authenticated users
+model GuestbookEntry {
+  id         String   @id @default(cuid())
+  message    String   @db.Text
+  authorName String
+  userId     String   // Clerk user ID
+  createdAt  DateTime @default(now())
+  isVisible  Boolean  @default(true) // Soft delete flag
+
+  @@index([userId])
+  @@index([createdAt(sort: Desc)])
+  @@map("guestbook_entries")
+}
+
+// Post metrics - aggregated view and like counts per blog post
+model PostMetric {
+  id        String     @id @default(cuid())
+  slug      String     @unique // Unique identifier from Sanity
+  views     Int        @default(0)
+  likes     Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  // Relationship: One post has many individual likes
+  postLikes PostLike[]
+
+  @@index([slug])
+  @@map("post_metrics")
+}
+
+// Individual post likes - tracks which users liked which posts
+model PostLike {
+  id           String     @id @default(cuid())
+  postMetricId String
+  userId       String     // Clerk user ID
+  createdAt    DateTime   @default(now())
+
+  // Relationship: Each like belongs to a post metric
+  postMetric   PostMetric @relation(fields: [postMetricId], references: [id], onDelete: Cascade)
+
+  // Constraint: User can only like a post once
+  @@unique([postMetricId, userId])
+  @@index([userId])
+  @@map("post_likes")
+}
